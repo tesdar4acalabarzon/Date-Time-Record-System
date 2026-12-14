@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily Time Record</title><style>
+:root{--bg:#f4f6fa;--card:#fff;--tx:#1b2433;--mu:#667085;--bd:#e4e7ec;--pr:#1d4ed8;--ok:#15803d;--wa:#b45309;--sp:#6d28d9;--er:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1521;--card:#18202f;--tx:#e8edf5;--mu:#98a2b3;--bd:#2a3447;--pr:#5b8cff;--ok:#4ade80;--wa:#fbbf24;--sp:#a78bfa;--er:#f87171}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--bd)}
+header b{font-size:1.05rem}main{max-width:960px;margin:0 auto;padding:20px;display:grid;gap:16px;grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px}.wide{grid-column:1/-1}
+.clock{font-size:clamp(2rem,7vw,3.2rem);font-weight:700;font-variant-numeric:tabular-nums;margin:0}.mu{color:var(--mu);font-size:.9rem}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:18px;cursor:pointer;color:#fff;background:var(--pr);min-height:56px}
+button.out{background:var(--ok)}button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd);padding:8px 14px;min-height:0}button:disabled{opacity:.4;cursor:not-allowed}
+select,input{font:inherit;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
+.pill{display:inline-block;padding:3px 12px;border-radius:99px;font-size:.85rem;font-weight:600;color:#fff}
+.p-none{background:var(--wa)}.p-regular{background:var(--ok)}.p-special{background:var(--sp)}.p-done{background:var(--pr)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90%;padding:12px 18px;border-radius:12px;color:#fff;display:none;z-index:9}
+#login{max-width:360px;margin:12vh auto;display:grid;gap:12px}.hide{display:none!important}
+@media(max-width:700px){main{grid-template-columns:1fr;padding:12px}}
+</style></head><body>
+<div id="login" class="card"><h2 style="margin:0">Daily Time Record</h2><span class="mu">Sign in with your ID and PIN</span>
+<input id="u" placeholder="Employee / user ID" autocomplete="username"><input id="p" type="password" placeholder="PIN" autocomplete="current-password"><button id="go">Sign in</button></div>
+<div id="app" class="hide"><header><b>Time &amp; Attendance</b><span><span class="mu" id="who"></span> <button class="sec" id="lo">Sign out</button></span></header>
+<main>
+<section class="card wide"><div class="mu" id="date"></div><p class="clock" id="clock">--:--:--</p><span class="mu">Philippine Time (Asia/Manila) · server verified</span></section>
+<section class="card"><h3 style="margin-top:0">Record attendance</h3><div class="btns"><button id="in">Time In</button><button id="out" class="out">Time Out</button></div>
+<div id="adm" class="hide" style="margin-top:16px"><label class="mu">Special status (authorized users)</label>
+<select id="st"><option value="">Regular Workday</option><option value="HOLIDAY">Holiday</option><option value="TRAVEL">Official Travel</option><option value="WFH">Work From Home (WFH)</option><option value="ABSENT">Absent</option></select>
+<div class="btns" style="margin-top:10px"><button id="apply">Apply status</button><button id="reset" class="sec">Reset today</button></div></div></section>
+<section class="card"><h3 style="margin-top:0">Today <span class="pill p-none" id="pill">Pending</span></h3>
+<div class="row"><span>Employee</span><b id="emp">—</b></div><div class="row"><span>Status</span><b id="stv">—</b></div>
+<div class="row"><span>Time In</span><b id="ti">—</b></div><div class="row"><span>Time Out</span><b id="to">—</b></div></section>
+</main></div><div id="toast" role="status"></div>
+<script>
+const $=i=>document.getElementById(i);const API_URL='https://script.google.com/macros/s/AKfycbxqxy2UbP35xOWy3GREm0u-2aVmijV1gE-YhIGklQwRVSxW0A2bfEymgU8LeptJOYwSTw/exec';let S=JSON.parse(sessionStorage.getItem('s')||'null'),off=0,role='employee';
+const toast=(m,ok)=>{const t=$('toast');t.textContent=m;t.style.background=ok?'var(--ok)':'var(--er)';t.style.display='block';clearTimeout(t._);t._=setTimeout(()=>t.style.display='none',4500)};
+async function api(action,status,extra){try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},redirect:'follow',body:JSON.stringify({action,status,token:S&&S.t,...extra})});const d=await r.json();if(d.code==='SESSION')logout();return d}catch(e){return{ok:false,message:'No connection. Please check your internet and retry.'}}}
+function render(d){if(d.serverNow)off=d.serverNow-Date.now();if(d.role){role=d.role;$('adm').classList.toggle('hide',role!=='admin')}
+const t=d.today;if(!t)return;const done=t.timeIn&&t.timeOut,k=t.kind==='special'?'special':done?'done':t.kind==='regular'?'regular':'none';
+$('pill').className='pill p-'+k;$('pill').textContent={special:t.status,done:'Completed',regular:'Timed in',none:'Pending'}[k];
+$('emp').textContent=S.u;$('stv').textContent=t.kind==='special'?t.status:'Regular Workday';$('ti').textContent=t.timeIn||(t.kind==='special'?'(merged)':'—');$('to').textContent=t.timeOut||(t.kind==='special'?'(merged)':'—');
+const sp=t.kind==='special';$('in').disabled=sp||!!t.timeIn;$('out').disabled=sp||!t.timeIn||!!t.timeOut}
+async function act(a,s){document.querySelectorAll('button').forEach(b=>b.disabled=true);const d=await api(a,s);toast(d.message,d.ok);await refresh(d);}
+async function refresh(prev){const d=prev&&prev.today?prev:await api('status');render(d)}
+setInterval(()=>{const n=new Date(Date.now()+off),f=o=>n.toLocaleString('en-PH',{timeZone:'Asia/Manila',...o});$('clock').textContent=f({hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});$('date').textContent=f({weekday:'long',year:'numeric',month:'long',day:'numeric'})},500);
+function start(){$('login').classList.add('hide');$('app').classList.remove('hide');$('who').textContent=S.u;refresh()}
+function logout(){sessionStorage.removeItem('s');location.reload()}
+$('go').onclick=async()=>{const u=$('u').value.trim();if(!u)return;const l=await api('login',undefined,{user:u,pin:$('p').value});if(!l.ok)return toast(l.message,false);S={u:l.user,t:l.token};sessionStorage.setItem('s',JSON.stringify(S));$('p').value='';start()};
+$('in').onclick=()=>act('timein');$('out').onclick=()=>act('timeout');$('lo').onclick=logout;
+$('apply').onclick=()=>{const v=$('st').value;if(!v)return toast('Pick a special status to apply.',false);if(confirm('Mark today as '+$('st').selectedOptions[0].text+'? Time In/Out will be merged.'))act('special',v)};
+$('reset').onclick=()=>confirm('Clear today\'s entry in the sheet?')&&act('reset');
+if(S)start();
+</script></body></html>
